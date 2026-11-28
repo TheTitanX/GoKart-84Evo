@@ -66,13 +66,13 @@ ClrHome:Output(1,1,"SCORE:":Output(1,7,F:Output(2,1,"STAGE:":Output(2,7,G:Output
 If K=1 and F>500
 Output(8,1,"TRY 100CC NEXT! "
 If K>1 and F>500
-Output(8,1,"WHEEL DONE!     "
+Output(8,1,"  WHEEL DONE!   "
 If K>1 and F>1000
-Output(8,1,"ON A ROLL!      "
+Output(8,1,"   ON A ROLL!   "
 If K>1 and F>2000
-Output(8,1,"KART ATTACK!    "
+Output(8,1,"  KART ATTACK!  "
 If K=3 and F>5000
 Then
-Output(7,1,"IN CLASS, HUH?  "
+Output(7,1," IN CLASS, HUH? "
 Output(8,1,"NICE PRIORITIES!"
 End:Pause :ClrHome:DelVar A:DelVar B:DelVar C:DelVar D:DelVar E:DelVar F:DelVar G:DelVar H:DelVar X:DelVar Y:DelVar K
