@@ -41,12 +41,65 @@ MENU_KEY_QUIET = 0.65
 CLASSIC_KEY = 82
 CLASSIC_NAME = "Classic"
 CLASSIC_COLS, CLASSIC_ROWS = 16, 8
-CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 10, 20
+CLASSIC_PIXEL = 2
+CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 6 * CLASSIC_PIXEL, 8 * CLASSIC_PIXEL
 CLASSIC_KART_ROW = 5  # Sixth line, as in the original 150cc mode.
 CLASSIC_INTERVAL = 0.28
 CLASSIC_PAPER, CLASSIC_INK = (255, 255, 255), (0, 0, 0)
 # Internal cell marker for the hand-drawn TI-83 transpose glyph.
 CLASSIC_KART = "\x01"
+
+# Classic uses a 5-by-7 bitmap inside each 6-by-8 LCD cell. Each mask
+# represents one row, with the highest of its five bits at the left.
+CLASSIC_FONT = {
+    CLASSIC_KART: (14, 4, 4, 4, 0, 0, 0),
+    "!": (4, 4, 4, 4, 4, 0, 4),
+    "*": (0, 21, 14, 31, 14, 21, 0),
+    "+": (0, 4, 4, 31, 4, 4, 0),
+    ",": (0, 0, 0, 0, 0, 4, 8),
+    "-": (0, 0, 0, 31, 0, 0, 0),
+    "0": (14, 17, 19, 21, 25, 17, 14),
+    "1": (4, 12, 4, 4, 4, 4, 14),
+    "2": (14, 17, 1, 2, 4, 8, 31),
+    "3": (31, 2, 4, 2, 1, 17, 14),
+    "4": (2, 6, 10, 18, 31, 2, 2),
+    "5": (31, 16, 30, 1, 1, 17, 14),
+    "6": (6, 8, 16, 30, 17, 17, 14),
+    "7": (31, 1, 2, 4, 8, 8, 8),
+    "8": (14, 17, 17, 14, 17, 17, 14),
+    "9": (14, 17, 17, 15, 1, 2, 12),
+    ":": (0, 6, 6, 0, 6, 6, 0),
+    "?": (14, 17, 1, 2, 4, 0, 4),
+    "A": (14, 17, 17, 31, 17, 17, 17),
+    "B": (30, 17, 17, 30, 17, 17, 30),
+    "C": (14, 17, 16, 16, 16, 17, 14),
+    "D": (30, 17, 17, 17, 17, 17, 30),
+    "E": (31, 16, 16, 30, 16, 16, 31),
+    "F": (31, 16, 16, 30, 16, 16, 16),
+    "G": (14, 17, 16, 23, 17, 17, 15),
+    "H": (17, 17, 17, 31, 17, 17, 17),
+    "I": (14, 4, 4, 4, 4, 4, 14),
+    "J": (7, 2, 2, 2, 2, 18, 12),
+    "K": (17, 18, 20, 24, 20, 18, 17),
+    "L": (16, 16, 16, 16, 16, 16, 31),
+    "M": (17, 27, 21, 21, 17, 17, 17),
+    "N": (17, 25, 21, 19, 17, 17, 17),
+    "O": (14, 17, 17, 17, 17, 17, 14),
+    "P": (30, 17, 17, 30, 16, 16, 16),
+    "Q": (14, 17, 17, 17, 21, 18, 13),
+    "R": (30, 17, 17, 30, 20, 18, 17),
+    "S": (15, 16, 16, 14, 1, 1, 30),
+    "T": (31, 4, 4, 4, 4, 4, 4),
+    "U": (17, 17, 17, 17, 17, 17, 14),
+    "V": (17, 17, 17, 17, 17, 10, 4),
+    "W": (17, 17, 17, 21, 21, 21, 10),
+    "X": (17, 17, 10, 4, 10, 17, 17),
+    "Y": (17, 17, 10, 4, 4, 4, 4),
+    "Z": (31, 1, 2, 4, 8, 16, 31),
+    "[": (14, 8, 8, 8, 8, 8, 14),
+    "b": (16, 16, 22, 25, 17, 17, 30),
+}
+CLASSIC_GLYPH_RECTS = {}
 
 GRASS = (33, 104, 70)
 ROAD = (48, 52, 62)
@@ -557,39 +610,67 @@ def race(mode):
                 locked_frames -= 1
 
 
+def classic_glyph_rects(character):
+    if character not in CLASSIC_GLYPH_RECTS:
+        masks = CLASSIC_FONT.get(character)
+        if masks is None:
+            masks = CLASSIC_FONT.get(character.upper(), CLASSIC_FONT["?"])
+        rectangles = []
+        top = 0
+        while top < len(masks):
+            mask = masks[top]
+            bottom = top + 1
+            while bottom < len(masks) and masks[bottom] == mask:
+                bottom += 1
+            column = 0
+            while column < 5:
+                if not mask & (16 >> column):
+                    column += 1
+                    continue
+                end = column + 1
+                while end < 5 and mask & (16 >> end):
+                    end += 1
+                rectangles.append((column, top, end - column, bottom - top))
+                column = end
+            top = bottom
+        CLASSIC_GLYPH_RECTS[character] = rectangles
+    return CLASSIC_GLYPH_RECTS[character]
+
+
 def draw_classic(lines, previous=None):
-    rows = tuple(line[:CLASSIC_COLS].rstrip() for line in lines)
-    rows += ("",) * (CLASSIC_ROWS - len(rows))
-    width = CLASSIC_COLS * CLASSIC_CELL_WIDTH
-    left = (WIDTH - width) // 2
+    blank = " " * CLASSIC_COLS
+    rows = tuple((line + blank)[:CLASSIC_COLS] for line in lines)
+    rows += (blank,) * (CLASSIC_ROWS - len(rows))
+    left = (WIDTH - CLASSIC_COLS * CLASSIC_CELL_WIDTH) // 2
     top = (HEIGHT - CLASSIC_ROWS * CLASSIC_CELL_HEIGHT) // 2
     if previous is None:
         color(CLASSIC_PAPER)
         fill_rect(0, 0, WIDTH, HEIGHT)
-        changed = range(len(lines))
-    else:
-        changed = [row for row in range(CLASSIC_ROWS) if rows[row] != previous[row]]
-        if changed:
-            color(CLASSIC_PAPER)
-            for row in changed:
-                fill_rect(left, top + row * CLASSIC_CELL_HEIGHT,
-                          width, CLASSIC_CELL_HEIGHT)
-    if changed:
+        previous = (blank,) * CLASSIC_ROWS
+
+    changes = []
+    for row, line in enumerate(rows):
+        old = previous[row]
+        if line == old:
+            continue
+        y = top + row * CLASSIC_CELL_HEIGHT
+        for column, character in enumerate(line):
+            if character != old[column]:
+                x = left + column * CLASSIC_CELL_WIDTH
+                changes.append((x, y, old[column], character))
+
+    if changes:
+        color(CLASSIC_PAPER)
+        for x, y, old, _ in changes:
+            if old != " ":
+                fill_rect(x, y, CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT)
         color(CLASSIC_INK)
-        for row in changed:
-            line = rows[row]
-            y = top + row * CLASSIC_CELL_HEIGHT
-            kart_column = line.find(CLASSIC_KART)
-            if kart_column == -1:
-                if line:
-                    draw_text(left, y, line)
-                continue
-            x = left + kart_column * CLASSIC_CELL_WIDTH
-            # Draw a small, raised T without relying on font or Unicode support.
-            draw_text(left, y, line[:kart_column])
-            draw_text(x + CLASSIC_CELL_WIDTH, y, line[kart_column + 1:])
-            fill_rect(x + 2, y + 3, 6, 2)
-            fill_rect(x + 4, y + 5, 2, 5)
+        scale = CLASSIC_PIXEL
+        for x, y, _, character in changes:
+            if character != " ":
+                for dx, dy, width, height in classic_glyph_rects(character):
+                    fill_rect(x + dx * scale, y + dy * scale,
+                              width * scale, height * scale)
     return rows
 
 
