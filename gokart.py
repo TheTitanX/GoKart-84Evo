@@ -38,6 +38,13 @@ OIL_LOCK_FRAMES = 3
 OIL = (11, 10, 21)
 LEFT, RIGHT, PAUSE, ENTER, CLEAR = 24, 26, 21, 105, 45
 MENU_KEY_QUIET = 0.65
+CLASSIC_KEY = 82
+CLASSIC_NAME = "Classic"
+CLASSIC_COLS, CLASSIC_ROWS = 16, 8
+CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 10, 20
+CLASSIC_KART_ROW = 5  # Sixth line, as in the original 150cc mode.
+CLASSIC_INTERVAL = 0.28
+CLASSIC_PAPER, CLASSIC_INK = (255, 255, 255), (0, 0, 0)
 
 GRASS = (33, 104, 70)
 ROAD = (48, 52, 62)
@@ -93,10 +100,9 @@ def wait_for(keys, ignore_repeat=0):
 
 
 def choose_class(ignore_repeat=0):
-    screen("GOKART", ("1  50cc     2  100cc", "3  150cc",
+    screen("GOKART", ("1  50cc     2  100cc", "3  150cc    4  Classic",
                       "Arrows steer   2nd pauses", "CLEAR exits"))
-    # TI-84 Evo keypad codes for the number keys 1, 2 and 3.
-    return wait_for((92, 93, 94, CLEAR), ignore_repeat)
+    return wait_for((92, 93, 94, CLASSIC_KEY, CLEAR), ignore_repeat)
 
 
 def draw_road(road, phase, start=0, stop=ROWS):
@@ -340,12 +346,16 @@ def stage_for(score):
 
 
 def score_pun(name, score):
+    if name == CLASSIC_NAME:
+        if score > 5000:
+            return ("IN CLASS, HUH?", "NICE PRIORITIES!")
+        return ("WELCOME TO 1998!",)
     if score < 500:
-        return ("WELCOME TO 1998!" if name == "150cc" else "CRASH AND BURN!",)
+        return ("GOT INSURANCE?" if name == "150cc" else "CRASH AND BURN!",)
     if name == "50cc":
         return ("TRY 100CC NEXT!",)
     if name == "150cc" and score > 5000:
-        return ("IN CLASS, HUH?", "NICE PRIORITIES!")
+        return ("YOU'RE A TRACK STAR!",)
     if score > 2000:
         return ("KART ATTACK!",)
     if score > 1000:
@@ -545,6 +555,100 @@ def race(mode):
                 locked_frames -= 1
 
 
+def draw_classic(lines, previous=None):
+    rows = tuple(line[:CLASSIC_COLS].rstrip() for line in lines)
+    rows += ("",) * (CLASSIC_ROWS - len(rows))
+    width = CLASSIC_COLS * CLASSIC_CELL_WIDTH
+    left = (WIDTH - width) // 2
+    top = (HEIGHT - CLASSIC_ROWS * CLASSIC_CELL_HEIGHT) // 2
+    if previous is None:
+        color(CLASSIC_PAPER)
+        fill_rect(0, 0, WIDTH, HEIGHT)
+        changed = range(len(lines))
+    else:
+        changed = [row for row in range(CLASSIC_ROWS) if rows[row] != previous[row]]
+        if changed:
+            color(CLASSIC_PAPER)
+            for row in changed:
+                fill_rect(left, top + row * CLASSIC_CELL_HEIGHT,
+                          width, CLASSIC_CELL_HEIGHT)
+    if changed:
+        color(CLASSIC_INK)
+        for row in changed:
+            line = rows[row]
+            if line:
+                draw_text(left, top + row * CLASSIC_CELL_HEIGHT, line)
+    return rows
+
+
+def classic_board(road, x, score, previous=None, sprite="T"):
+    lines = ["PTS " + str(score) + " STG " + str(stage_for(score))]
+    for edge in road:
+        lines.append(" " * edge + ":    :")
+    kart_line = lines[CLASSIC_KART_ROW] + " " * CLASSIC_COLS
+    lines[CLASSIC_KART_ROW] = kart_line[:x] + sprite + kart_line[x + len(sprite):]
+    return draw_classic(lines, previous)
+
+
+def classic_rescue(road, x, score, previous):
+    previous = classic_board(road, x - 1, score, previous, ".T.")
+    if not wait_frame(0.22):
+        return
+    for left in range(x - 1):
+        previous = classic_board(road, left, score, previous, "[+b")
+        if not wait_frame(0.09):
+            return
+    wait_frame(0.40)
+
+
+def classic_race():
+    road = [5] * (CLASSIC_ROWS - 1)
+    edge_index = CLASSIC_KART_ROW - 1  # The first screen row is the score.
+    x = 7
+    score = 0
+    previous = None
+    for lights in ("*", "**", "***"):
+        previous = draw_classic(("     READY", "", "      " + lights), previous)
+        if not wait_frame(0.35):
+            return score
+    previous = draw_classic(("", "", "      GO!"), previous)
+    if not wait_frame(0.35):
+        return score
+    previous = classic_board(road, x, score, previous)
+    deadline = monotonic() + CLASSIC_INTERVAL
+    while True:
+        key = get_key(0)
+        if key == CLEAR:
+            return score
+        if key == PAUSE:
+            draw_classic(("     PAUSED", "", "ENTER resumes", "CLEAR ends race"))
+            if wait_for((ENTER, CLEAR)) == CLEAR:
+                return score
+            previous = classic_board(road, x, score)
+            deadline = monotonic() + CLASSIC_INTERVAL
+            continue
+
+        steer = key in (LEFT, RIGHT)
+        if steer:
+            x += 1 if key == RIGHT else -1
+            if not road[edge_index] < x < road[edge_index] + 5:
+                classic_rescue(road, x, score, previous)
+                return score
+
+        now = monotonic()
+        scroll = now >= deadline
+        if scroll:
+            road.append(max(1, min(9, road[-1] + randint(-1, 1))))
+            road.pop(0)
+            if not road[edge_index] < x < road[edge_index] + 5:
+                classic_rescue(road, x, score, previous)
+                return score
+            score += 10
+            deadline = now + CLASSIC_INTERVAL
+        if steer or scroll:
+            previous = classic_board(road, x, score, previous)
+
+
 def main():
     global current_color
     set_window()
@@ -554,17 +658,27 @@ def main():
         choice = choose_class(ignore_repeat)
         if choice == CLEAR:
             return
-        mode = CLASSES[choice - 92]
-        screen(mode[0], ("ENTER to start", "CLEAR for class menu"))
+        classic = choice == CLASSIC_KEY
+        if classic:
+            name = CLASSIC_NAME
+            draw_classic(("    CLASSIC", "", "WELCOME TO 1998!", "",
+                          "ENTER to start", "CLEAR for menu"))
+        else:
+            mode = CLASSES[choice - 92]
+            name = mode[0]
+            screen(name, ("ENTER to start", "CLEAR for class menu"))
         if wait_for((ENTER, CLEAR)) == CLEAR:
             ignore_repeat = CLEAR
             continue
         ignore_repeat = 0
-        score = race(mode)
-        pun = score_pun(mode[0], score)
-        screen(pun[0], pun[1:] + ("Class: " + mode[0], "Score: " + str(score),
-                                  "Stage: " + str(stage_for(score)),
-                                  "ENTER for class menu"))
+        score = classic_race() if classic else race(mode)
+        pun = score_pun(name, score)
+        details = ("Class: " + name, "Score: " + str(score),
+                   "Stage: " + str(stage_for(score)))
+        if classic:
+            draw_classic(pun + ("",) + details + ("", "ENTER for menu"))
+        else:
+            screen(pun[0], pun[1:] + details + ("ENTER for class menu",))
         wait_for((ENTER,))
 
 

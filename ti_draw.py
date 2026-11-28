@@ -13,8 +13,8 @@ _keys = deque()
 _key_codes = {
     "Left": 24, "Right": 26, "Up": 25, "Down": 34,
     "Return": 105, "KP_Enter": 105, "Escape": 45,
-    "space": 21, "1": 92, "2": 93, "3": 94,
-    "KP_1": 92, "KP_2": 93, "KP_3": 94,
+    "space": 21, "1": 92, "2": 93, "3": 94, "4": 82,
+    "KP_1": 92, "KP_2": 93, "KP_3": 94, "KP_4": 82,
 }
 
 
@@ -29,7 +29,7 @@ def _open_window():
     if _window is not None:
         return
     _window = tk.Tk()
-    _window.title("GoKart | 1-3 class, arrows steer, Space pauses, Esc clears")
+    _window.title("GoKart | 1-4 mode, arrows steer, Space pauses, Esc clears")
     _window.resizable(False, False)
     _canvas = tk.Canvas(
         _window, width=_WIDTH * _SCALE, height=_HEIGHT * _SCALE,
