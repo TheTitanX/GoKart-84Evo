@@ -56,6 +56,8 @@ CLASSIC_STAGE_RULE = "\x02"
 CLASSIC_FONT = {
     CLASSIC_KART: (14, 4, 4, 4, 0, 0, 0),
     "!": (4, 4, 4, 4, 4, 0, 4),
+    "(": (2, 4, 8, 8, 8, 4, 2),
+    ")": (8, 4, 2, 2, 2, 4, 8),
     "*": (0, 21, 14, 31, 14, 21, 0),
     "+": (0, 4, 4, 31, 4, 4, 0),
     ",": (0, 0, 0, 0, 0, 4, 8),
@@ -697,6 +699,25 @@ def draw_classic(lines, previous=None):
     return rows
 
 
+def classic_splash():
+    # Layout and credits from the recovered TI-83 v83.1 title screen.
+    lines = ["", "    +------+", "    !      !", "    !      !",
+             "    !      !", "    +------+", "", ""]
+    previous = draw_classic(lines)
+    for row, title in ((2, "GOKART"), (3, "BY"), (4, "MIKE")):
+        if not wait_frame(0.22):
+            return CLEAR
+        column = (CLASSIC_COLS - len(title)) // 2
+        lines[row] = lines[row][:column] + title + lines[row][column + len(title):]
+        previous = draw_classic(lines, previous)
+    if not wait_frame(0.22):
+        return CLEAR
+    lines[6] = "COPYRIGHT(C)2000"
+    lines[7] = "   HAILSTORM!"
+    draw_classic(lines, previous)
+    return wait_for((ENTER, CLEAR))
+
+
 def classic_board(road, previous=None, sprites=()):
     lines = []
     for edge, stage, opening in road:
@@ -821,13 +842,13 @@ def main():
         classic = choice == CLASSIC_KEY
         if classic:
             name = CLASSIC_NAME
-            draw_classic(("    CLASSIC", "", "WELCOME TO 1998!", "",
-                          "ENTER to start", "CLEAR for menu"))
+            start = classic_splash()
         else:
             mode = CLASSES[choice - 92]
             name = mode[0]
             screen(name, ("ENTER to start", "CLEAR for class menu"))
-        if wait_for((ENTER, CLEAR)) == CLEAR:
+            start = wait_for((ENTER, CLEAR))
+        if start == CLEAR:
             ignore_repeat = CLEAR
             continue
         ignore_repeat = 0
