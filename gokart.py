@@ -628,11 +628,14 @@ def classic_rescue(road, x, previous):
     previous = classic_board(road, previous, spark)
     if not wait_frame(0.14):
         return
-    for left in range(-2, x - 1):
+    # Keep all three characters on screen when the crash is at the left wall.
+    stop = max(0, x - 2)
+    for left in range(-2, stop):
         previous = classic_board(road, previous, ((row, left, "[+b"),))
         if not wait_frame(0.13):
             return
-    wait_frame(0.40)
+    classic_board(road, previous, ((row, stop, "[+b"),))
+    wait_frame(1.5)
 
 
 def classic_race():
