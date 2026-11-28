@@ -1,5 +1,5 @@
 8→A:6→B:6→C:6→D:6→E:0→F:0→G
-ClrHome:Disp "","    +------+","    !      !","    !      !","    !      !","    +------+":For(X,1,200:End:Output(3,6,"GOKART":For(X,1,200:End:Output(4,8,"BY":For(X,1,200:End:Output(5,7,"MIKE":For(X,1,200:End:Output(7,1,"COPYRIGHT(C)2000":Output(8,4,"HAILSTORM!":Pause 
+ClrHome:Disp "","    +------+","    !      !","    !      !","    !      !","    +------+":For(X,1,200:End:Output(3,6,"GOKART":For(X,1,200:End:Output(4,8,"BY":For(X,1,200:End:Output(5,7,"MIKE":For(X,1,200:End:Output(6,1,"COPYRIGHT(C)2026":Output(7,6,"TITAN":Output(8,2,"ENTERTAINMENT":Pause 
 Menu("SELECT CLASS","50CC",1,"100CC",2,"150CC",3)
 Lbl 3
 ClrHome:Disp " +-+"," ! !"," ! !"," ! !"," +-+","","":For(X,2,4:For(Y,1,200:End:Output(X,3,"*":End
@@ -18,6 +18,7 @@ If X=1 and B≠10:B+1→B
 D→E:C→D:B→C:F+10→F:Output(6,A," ":Disp ""
 End
 Output(6,A,"*":For(X,1,100:End:Output(5,A-1,"***":Output(6,A-1,"***":Output(7,A-1,"***":For(X,1,200:End:Output(5,A-1,"   ":Output(6,A-1," * ":Output(7,A-1,"   ":For(X,1,100:End:Output(6,A," ":For(X,1,A-2:For(Y,1,100:End:Output(6,X," [+b":End:For(X,1,500:End
+3→K
 Goto 4
 Lbl 2
 6→I
@@ -38,6 +39,7 @@ E→I:D→E:C→D:B→C:F+10→F:Output(5,A," ":Disp "":For(X,1,15:End
 End
 Output(5,A,"*":For(X,1,100:End:Output(4,A-1,"***":Output(5,A-1,"***":Output(6,A-1,"***":For(X,1,200:End:Output(4,A-1,"   ":Output(5,A-1," * ":Output(6,A-1,"   ":For(X,1,100:End:Output(5,A," ":For(X,1,A-2:For(Y,1,100:End:Output(5,X," [+b":End:For(X,1,500:End
 DelVar I
+2→K
 Goto 4
 Lbl 1
 6→I:6→J
@@ -58,5 +60,19 @@ I→J:E→I:D→E:C→D:B→C:F+10→F:Output(4,A," ":Disp "":For(X,1,30:End
 End
 Output(4,A,"*":For(X,1,100:End:Output(3,A-1,"***":Output(4,A-1,"***":Output(5,A-1,"***":For(X,1,200:End:Output(3,A-1,"   ":Output(4,A-1," * ":Output(5,A-1,"   ":For(X,1,100:End:Output(4,A," ":For(X,1,A-2:For(Y,1,100:End:Output(4,X," [+b":End:For(X,1,500:End
 DelVar I:DelVar J
+1→K
 Lbl 4
-ClrHome:Output(1,1,"SCORE:":Output(1,7,F:Output(2,1,"STAGE:":Output(2,7,G:Output(5,3,"GOKART-V83.2":Output(6,1,"BY MIKE BRUNNER":If F≥2000:Then:Output(8,1,"YOU DID GREAT!":Else:Output(8,1,"HAVE A NICE DAY!"::End:Pause :ClrHome:DelVar A:DelVar B:DelVar C:DelVar D:DelVar E:DelVar F:DelVar G:DelVar H:DelVar X:DelVar Y
+ClrHome:Output(1,1,"SCORE:":Output(1,7,F:Output(2,1,"STAGE:":Output(2,7,G:Output(5,3,"GOKART-V83.3":Output(6,1,"BY MIKE BRUNNER":Output(8,1,"CRASH AND BURN! "
+If K=1 and F>500
+Output(8,1,"TRY 100CC NEXT! "
+If K>1 and F>500
+Output(8,1,"WHEEL DONE!     "
+If K>1 and F>1000
+Output(8,1,"ON A ROLL!      "
+If K>1 and F>2000
+Output(8,1,"KART ATTACK!    "
+If K=3 and F>5000
+Then
+Output(7,1,"IN CLASS, HUH?  "
+Output(8,1,"NICE PRIORITIES!"
+End:Pause :ClrHome:DelVar A:DelVar B:DelVar C:DelVar D:DelVar E:DelVar F:DelVar G:DelVar H:DelVar X:DelVar Y:DelVar K
