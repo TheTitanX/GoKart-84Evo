@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.rom
+*.sav
+*.state
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+8→A:6→B:6→C:6→D:6→E:0→F:0→G
+ClrHome:Disp "","    +------+","    !      !","    !      !","    !      !","    +------+":For(X,1,200:End:Output(3,6,"GOKART":For(X,1,200:End:Output(4,8,"BY":For(X,1,200:End:Output(5,7,"MIKE":For(X,1,200:End:Output(7,1,"COPYRIGHT(C)2000":Output(8,4,"HAILSTORM!":Pause :ClrHome:Disp " +-+"," ! !"," ! !"," ! !"," +-+","","":For(X,2,4:For(Y,1,200:End:Output(X,3,"*":End
+While A>E and A<E+5
+If fPart(F/1000)=0:Then:G+1→G:Output(8,2,"---------------":Output(8,1,G:End
+Output(8,B,":    :":Output(6,A,"ᵀ"
+getKey→H
+If H≠0:Then:Output(6,A," "
+If H=21:Pause 
+If H=24:A-1→A
+If H=26:A+1→A
+Output(6,A,"ᵀ":End
+randInt(⁻1,1→X
+If X=⁻1 and B≠2:B-1→B
+If X=1 and B≠10:B+1→B
+D→E:C→D:B→C:F+10→F:Output(6,A," ":Disp ""
+End
+Output(6,A,"*":For(X,1,100:End:Output(5,A-1,"***":Output(6,A-1,"***":Output(7,A-1,"***":For(X,1,200:End:Output(5,A-1,"   ":Output(6,A-1," * ":Output(7,A-1,"   ":For(X,1,100:End:Output(6,A," ":For(X,1,A-2:For(Y,1,100:End:Output(6,X," [+b":End:For(X,1,500:End
+ClrHome:Output(1,1,"SCORE:":Output(1,7,F:Output(2,1,"STAGE:":Output(2,7,G:Output(5,3,"GOKART-V83.1":Output(6,1,"BY MIKE BRUNNER":If F≥2000:Then:Output(8,1,"YOU DID GREAT!":Else:Output(8,1,"HAVE A NICE DAY!"::End:Pause :ClrHome:DelVar A:DelVar B:DelVar C:DelVar D:DelVar E:DelVar F:DelVar G:DelVar H:DelVar X:DelVar Y
