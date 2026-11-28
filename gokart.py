@@ -44,7 +44,7 @@ CLASSIC_COLS, CLASSIC_ROWS = 16, 8
 CLASSIC_PIXEL = 2
 CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 6 * CLASSIC_PIXEL, 8 * CLASSIC_PIXEL
 CLASSIC_KART_ROW = 5  # Sixth line, as in the original 150cc mode.
-CLASSIC_INTERVAL = 0.28
+CLASSIC_INTERVAL = 0.16
 CLASSIC_PAPER, CLASSIC_INK = (255, 255, 255), (0, 0, 0)
 # Internal cell marker for the hand-drawn TI-83 transpose glyph.
 CLASSIC_KART = "\x01"
@@ -616,6 +616,7 @@ def classic_glyph_rects(character):
         if masks is None:
             masks = CLASSIC_FONT.get(character.upper(), CLASSIC_FONT["?"])
         rectangles = []
+        scale = CLASSIC_PIXEL
         top = 0
         while top < len(masks):
             mask = masks[top]
@@ -630,7 +631,8 @@ def classic_glyph_rects(character):
                 end = column + 1
                 while end < 5 and mask & (16 >> end):
                     end += 1
-                rectangles.append((column, top, end - column, bottom - top))
+                rectangles.append((column * scale, top * scale,
+                                   (end - column) * scale, (bottom - top) * scale))
                 column = end
             top = bottom
         CLASSIC_GLYPH_RECTS[character] = rectangles
@@ -642,35 +644,46 @@ def draw_classic(lines, previous=None):
     rows = tuple((line + blank)[:CLASSIC_COLS] for line in lines)
     rows += (blank,) * (CLASSIC_ROWS - len(rows))
     left = (WIDTH - CLASSIC_COLS * CLASSIC_CELL_WIDTH) // 2
+    right = left + CLASSIC_COLS * CLASSIC_CELL_WIDTH
     top = (HEIGHT - CLASSIC_ROWS * CLASSIC_CELL_HEIGHT) // 2
     if previous is None:
         color(CLASSIC_PAPER)
         fill_rect(0, 0, WIDTH, HEIGHT)
         previous = (blank,) * CLASSIC_ROWS
 
-    changes = []
+    erases = []
+    draws = []
     for row, line in enumerate(rows):
         old = previous[row]
         if line == old:
             continue
         y = top + row * CLASSIC_CELL_HEIGHT
+        erase_start = None
         for column, character in enumerate(line):
+            x = left + column * CLASSIC_CELL_WIDTH
             if character != old[column]:
-                x = left + column * CLASSIC_CELL_WIDTH
-                changes.append((x, y, old[column], character))
+                if character != " ":
+                    draws.append((x, y, character))
+                if old[column] != " ":
+                    if erase_start is None:
+                        erase_start = x
+                    continue
+            # Combine adjacent changed cells into a single erase.
+            if erase_start is not None:
+                erases.append((erase_start, y, x - erase_start))
+                erase_start = None
+        if erase_start is not None:
+            erases.append((erase_start, y, right - erase_start))
 
-    if changes:
+    if erases:
         color(CLASSIC_PAPER)
-        for x, y, old, _ in changes:
-            if old != " ":
-                fill_rect(x, y, CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT)
+        for x, y, width in erases:
+            fill_rect(x, y, width, CLASSIC_CELL_HEIGHT)
+    if draws:
         color(CLASSIC_INK)
-        scale = CLASSIC_PIXEL
-        for x, y, _, character in changes:
-            if character != " ":
-                for dx, dy, width, height in classic_glyph_rects(character):
-                    fill_rect(x + dx * scale, y + dy * scale,
-                              width * scale, height * scale)
+        for x, y, character in draws:
+            for dx, dy, width, height in classic_glyph_rects(character):
+                fill_rect(x + dx, y + dy, width, height)
     return rows
 
 
