@@ -2,7 +2,7 @@
 
 A Python remake of Mike Brunner's original GoKart. Steer along a scrolling road in 50cc, 100cc, or 150cc and avoid oil slicks. A slick can make the kart skid or briefly disable the controls. Going off the road ends the run and brings out the ambulance.
 
-The original TI-83 edition is documented on [the main branch](https://github.com/TheTitanX/GoKart83/tree/main).
+See the [GoKart83 repository](https://github.com/TheTitanX/GoKart83) for the original TI-83 edition.
 
 ## TI-84 Evo
 
@@ -18,4 +18,6 @@ Run `python gokart.py` from the repository with Python 3 and Tkinter installed. 
 | Start or resume | ENTER | Enter |
 | Steer | Left and right arrows | Left and right arrows |
 | Pause | 2nd | Space |
-| Clear or exit | CLEAR | Esc |
+| End the race and show the score | CLEAR | Esc |
+| Return to class selection from results | ENTER | Enter |
+| Quit from class selection | CLEAR | Esc |

@@ -37,6 +37,7 @@ OIL_HALF = 8
 OIL_LOCK_FRAMES = 3
 OIL = (11, 10, 21)
 LEFT, RIGHT, PAUSE, ENTER, CLEAR = 24, 26, 21, 105, 45
+MENU_KEY_QUIET = 0.65
 
 GRASS = (33, 104, 70)
 ROAD = (48, 52, 62)
@@ -52,10 +53,14 @@ DUST_LIGHT = (224, 205, 165)
 
 # Class, seconds per road step, and kart row (zero at the top).
 CLASSES = (("50cc", 0.36, 2), ("100cc", 0.28, 3), ("150cc", 0.21, 4))
+current_color = None
 
 
 def color(rgb):
-    set_color(*rgb)
+    global current_color
+    if rgb != current_color:
+        set_color(*rgb)
+        current_color = rgb
 
 
 def centered(y, message):
@@ -71,21 +76,27 @@ def screen(title, lines):
         centered(70 + 23 * number, line)
 
 
-def wait_for(keys):
-    # Ignore the press that brought us to this screen until it is released.
-    while get_key(0):
-        pass
+def wait_for(keys, ignore_repeat=0):
+    if ignore_repeat in keys:
+        # The Evo can return zero between repeats of a key that's still held.
+        quiet_until = monotonic() + MENU_KEY_QUIET
+        while monotonic() < quiet_until:
+            key = get_key(0)
+            if key == ignore_repeat:
+                quiet_until = monotonic() + MENU_KEY_QUIET
+            elif key in keys:
+                return key
     while True:
         key = wait_key()
         if key in keys:
             return key
 
 
-def choose_class():
+def choose_class(ignore_repeat=0):
     screen("GOKART", ("1  50cc     2  100cc", "3  150cc",
                       "Arrows steer   2nd pauses", "CLEAR exits"))
     # TI-84 Evo keypad codes for the number keys 1, 2 and 3.
-    return wait_for((92, 93, 94, CLEAR))
+    return wait_for((92, 93, 94, CLEAR), ignore_repeat)
 
 
 def draw_road(road, phase, start=0, stop=ROWS):
@@ -328,6 +339,20 @@ def stage_for(score):
     return 1 + score // 1000
 
 
+def score_pun(name, score):
+    if score < 500:
+        return ("WELCOME TO 1998!" if name == "150cc" else "CRASH AND BURN!",)
+    if name == "50cc":
+        return ("TRY 100CC NEXT!",)
+    if name == "150cc" and score > 5000:
+        return ("IN CLASS, HUH?", "NICE PRIORITIES!")
+    if score > 2000:
+        return ("KART ATTACK!",)
+    if score > 1000:
+        return ("ON A ROLL!",)
+    return ("WHEEL DONE!",)
+
+
 def draw_hud(name, score):
     color(PANEL)
     fill_rect(0, 0, WIDTH, HUD)
@@ -419,7 +444,7 @@ def race(mode):
     draw_kart(x, row)
     draw_hud(name, score)
     if not start_lights():
-        return None
+        return score
     draw_road(road, phase)
     draw_kart(x, row)
     deadline = monotonic() + interval
@@ -429,11 +454,11 @@ def race(mode):
         if locked_frames:
             key = 0
         if key == CLEAR:
-            return None
+            return score
         if key == PAUSE:
-            screen("PAUSED", ("ENTER resumes", "CLEAR exits"))
+            screen("PAUSED", ("ENTER resumes", "CLEAR ends race"))
             if wait_for((ENTER, CLEAR)) == CLEAR:
-                return None
+                return score
             draw_road(road, phase)
             draw_oil(slicks)
             draw_kart(x, row)
@@ -443,7 +468,8 @@ def race(mode):
         if key == LEFT or key == RIGHT:
             new_x = apply_oil(x + (STEER if key == RIGHT else -STEER))
             if not on_road(new_x, road[row]):
-                return score if rescue(road, slicks, phase, x, new_x, row) else None
+                rescue(road, slicks, phase, x, new_x, row)
+                return score
             color(ROAD)
             fill_rect(x - HALF_KART, HUD + row * BAND + 3, 2 * HALF_KART, 14)
             # Restore the center stripe if the old kart covered it.
@@ -453,8 +479,12 @@ def race(mode):
                 fill_rect(road[row] - 1, HUD + row * BAND + 6, 2, 8)
             if restore_dash or hit_oil(x, slicks[row]):
                 draw_oil(slicks, row, row + 1)
+            if IS_EVO:
+                capture_key()
             x = new_x
             draw_kart(x, row)
+            if IS_EVO:
+                capture_key()
             if pending:
                 continue
 
@@ -480,7 +510,8 @@ def race(mode):
                 slicks.append(slick)
                 new_x = apply_oil(x)
                 if not on_road(new_x, road[row]):
-                    return score if rescue(road, slicks, phase, x, new_x, row) else None
+                    rescue(road, slicks, phase, x, new_x, row)
+                    return score
                 x = new_x
             # Award one increment per completed frame, even on a double step.
             score += 10
@@ -495,10 +526,8 @@ def race(mode):
                           2 * HALF_KART, 14)
             scroll_road(previous, road, phase, poll_during_scroll)
             draw_oil(slicks)
-            if pending:
+            if IS_EVO:
                 capture_key()
-                if pending[0] == CLEAR:
-                    return None
             # The road edges stay outside a safe kart. Only a center dash
             # can overwrite it during a scroll.
             dash_x = road[row] if row % 2 == phase else previous[row]
@@ -506,6 +535,8 @@ def race(mode):
                     or hit_oil(x, previous_slicks[row]) or hit_oil(x, slicks[row])):
                 draw_kart(x, row)
             update_hud(score, stage_changed)
+            if IS_EVO:
+                capture_key()
             # A hit during the scroll starts its three-frame count next frame.
             if lock_at_start and locked_frames <= lock_at_start:
                 if locked_frames == 1:
@@ -515,23 +546,26 @@ def race(mode):
 
 
 def main():
+    global current_color
     set_window()
+    current_color = None
+    ignore_repeat = 0
     while True:
-        choice = choose_class()
+        choice = choose_class(ignore_repeat)
         if choice == CLEAR:
             return
         mode = CLASSES[choice - 92]
         screen(mode[0], ("ENTER to start", "CLEAR for class menu"))
         if wait_for((ENTER, CLEAR)) == CLEAR:
+            ignore_repeat = CLEAR
             continue
+        ignore_repeat = 0
         score = race(mode)
-        if score is None:
-            return
-        screen("WHEEL DONE!", ("Class: " + mode[0], "Score: " + str(score),
-                              "Stage: " + str(stage_for(score)),
-                              "ENTER menu   CLEAR exits"))
-        if wait_for((ENTER, CLEAR)) == CLEAR:
-            return
+        pun = score_pun(mode[0], score)
+        screen(pun[0], pun[1:] + ("Class: " + mode[0], "Score: " + str(score),
+                                  "Stage: " + str(stage_for(score)),
+                                  "ENTER for class menu"))
+        wait_for((ENTER,))
 
 
 main()
