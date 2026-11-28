@@ -85,8 +85,6 @@ CLASSIC_INTERVAL = 0.16
 CLASSIC_PAPER, CLASSIC_INK = (255, 255, 255), (0, 0, 0)
 # Internal cell marker for the hand-drawn TI-83 transpose glyph.
 CLASSIC_KART = "\x01"
-# A continuous stage line avoids drawing each grass dash separately on the Evo.
-CLASSIC_STAGE_RULE = "\x02"
 
 # Classic uses a 5-by-7 bitmap inside each 6-by-8 LCD cell. Each mask
 # represents one row, with the highest of its five bits at the left.
@@ -740,7 +738,6 @@ def draw_classic(lines, previous=None):
 
     erases = []
     draws = []
-    rules = []
     for row, line in enumerate(rows):
         old = previous[row]
         if line == old:
@@ -750,12 +747,7 @@ def draw_classic(lines, previous=None):
         for column, character in enumerate(line):
             x = left + column * CLASSIC_CELL_WIDTH
             if character != old[column]:
-                if character == CLASSIC_STAGE_RULE:
-                    if rules and rules[-1][1] == y and rules[-1][2] == x:
-                        rules[-1][2] += CLASSIC_CELL_WIDTH
-                    else:
-                        rules.append([x, y, x + CLASSIC_CELL_WIDTH])
-                elif character != " ":
+                if character != " ":
                     draws.append((x, y, character))
                 if old[column] != " ":
                     if erase_start is None:
@@ -772,10 +764,8 @@ def draw_classic(lines, previous=None):
         color(CLASSIC_PAPER)
         for x, y, width in erases:
             fill_rect(x, y, width, CLASSIC_CELL_HEIGHT)
-    if draws or rules:
+    if draws:
         color(CLASSIC_INK)
-        for start, y, end in rules:
-            fill_rect(start, y + 3 * CLASSIC_PIXEL, end - start, CLASSIC_PIXEL)
         for x, y, character in draws:
             for dx, dy, width, height in classic_glyph_rects(character):
                 fill_rect(x + dx, y + dy, width, height)
@@ -801,15 +791,52 @@ def classic_splash():
     return ENTER if wait_frame(1.5) else CLEAR
 
 
-def classic_board(road, previous=None, sprites=()):
+def draw_classic_evo(lines, previous=None, poll_key=None):
+    # Use one native text call per changed row so decorative glyphs do not
+    # compete with steering for dozens of individual drawing calls.
+    rows = tuple(line[:CLASSIC_COLS].rstrip() for line in lines)
+    rows += ("",) * (CLASSIC_ROWS - len(rows))
+    cell_width, row_height = 10, 20
+    width = CLASSIC_COLS * cell_width
+    left = (WIDTH - width) // 2
+    top = (HEIGHT - CLASSIC_ROWS * row_height) // 2
+    if previous is None:
+        color(CLASSIC_PAPER)
+        fill_rect(0, 0, WIDTH, HEIGHT)
+        previous = ("",) * CLASSIC_ROWS
+    dirty = [row for row in range(CLASSIC_ROWS) if rows[row] != previous[row]]
+    if not dirty:
+        return rows
+
+    color(CLASSIC_PAPER)
+    for row in dirty:
+        if previous[row]:
+            fill_rect(left, top + row * row_height, width, row_height)
+    color(CLASSIC_INK)
+    for index, row in enumerate(dirty):
+        line = rows[row]
+        if line:
+            y = top + row * row_height
+            kart = line.find(CLASSIC_KART)
+            text = line.replace(CLASSIC_KART, " ").rstrip()
+            if text:
+                draw_text(left, y, text)
+            if kart >= 0:
+                x = left + kart * cell_width
+                fill_rect(x + 2, y + 3, 6, 2)
+                fill_rect(x + 4, y + 5, 2, 5)
+        if poll_key is not None and index % 2 == 1:
+            poll_key()
+    return rows
+
+
+def classic_board(road, previous=None, sprites=(), poll_key=None):
     lines = []
     for edge, stage, opening in road:
         if opening is not None:
             lines.append(opening + " " * (CLASSIC_COLS - len(opening)))
             continue
-        grass = " "
-        if stage:
-            grass = CLASSIC_STAGE_RULE if IS_EVO else "-"
+        grass = "-" if stage else " "
         left = grass * edge
         right = grass * (CLASSIC_COLS - edge - 6)
         if stage:
@@ -825,6 +852,8 @@ def classic_board(road, previous=None, sprites=()):
             column = 0
         line = lines[row]
         lines[row] = line[:column] + sprite + line[column + len(sprite):]
+    if IS_EVO:
+        return draw_classic_evo(lines, previous, poll_key)
     return draw_classic(lines, previous)
 
 
@@ -856,10 +885,20 @@ def classic_race():
     x = 7
     score = 0
     previous = None
+    pending = 0
+
+    def capture_key():
+        nonlocal pending
+        if not pending:
+            key = get_key(0)
+            if key in (LEFT, RIGHT, PAUSE, CLEAR):
+                pending = key
+
+    draw_countdown = draw_classic_evo if IS_EVO else draw_classic
     for lit in range(4):
         lamps = tuple(" !*! " if lamp < lit else " ! ! " for lamp in range(3))
         light = (" +-+",) + lamps + (" +-+",)
-        previous = draw_classic(light, previous)
+        previous = draw_countdown(light, previous)
         if not wait_frame(0.35):
             return score
     # The original writes the first road segment on the bottom row.
@@ -869,7 +908,8 @@ def classic_race():
     previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
     deadline = monotonic() + CLASSIC_INTERVAL
     while True:
-        key = get_key(0)
+        key = pending or get_key(0)
+        pending = 0
         if key == CLEAR:
             return score
         if key == PAUSE:
@@ -891,26 +931,19 @@ def classic_race():
         now = monotonic()
         scroll = now >= deadline
         if scroll:
-            steps = 1
-            if IS_EVO and now >= deadline + CLASSIC_INTERVAL:
-                steps = 2
-            for _ in range(steps):
-                next_edge = max(1, min(9, road[-1][0] + randint(-1, 1)))
-                road.append((next_edge, 0, None))
-                road.pop(0)
-                edge = road[row][0]
-                if not edge < x < edge + 5:
-                    classic_rescue(road, x, previous)
-                    return score
-                score += 10
-                if score % 1000 == 0:
-                    road[-1] = (next_edge, stage_for(score), None)
-            # Carry fractional Evo lag forward, with at most two steps per draw.
-            deadline += steps * CLASSIC_INTERVAL
-            if not IS_EVO or deadline <= now:
-                deadline = now + CLASSIC_INTERVAL
+            next_edge = max(1, min(9, road[-1][0] + randint(-1, 1)))
+            road.append((next_edge, 0, None))
+            road.pop(0)
+            edge = road[row][0]
+            if not edge < x < edge + 5:
+                classic_rescue(road, x, previous)
+                return score
+            score += 10
+            if score % 1000 == 0:
+                road[-1] = (next_edge, stage_for(score), None)
+            deadline = now + CLASSIC_INTERVAL
         if steer or scroll:
-            previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
+            previous = classic_board(road, previous, ((row, x, CLASSIC_KART),), capture_key)
 
 
 def main():
