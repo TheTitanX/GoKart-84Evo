@@ -788,17 +788,17 @@ def classic_splash():
              "    !      !", "    +------+", "", ""]
     previous = draw_classic(lines)
     for row, title in ((2, "GOKART"), (3, "BY"), (4, "MIKE")):
-        if not wait_frame(0.22):
+        if not wait_frame(0.12):
             return CLEAR
         column = (CLASSIC_COLS - len(title)) // 2
         lines[row] = lines[row][:column] + title + lines[row][column + len(title):]
         previous = draw_classic(lines, previous)
-    if not wait_frame(0.22):
+    if not wait_frame(0.12):
         return CLEAR
     lines[6] = "COPYRIGHT(C)2000"
     lines[7] = "   HAILSTORM!"
     draw_classic(lines, previous)
-    return wait_for((ENTER, CLEAR))
+    return ENTER if wait_frame(1.5) else CLEAR
 
 
 def classic_board(road, previous=None, sprites=()):
