@@ -2,7 +2,7 @@
 
 A Python remake of Mike Brunner's original GoKart. Steer along a scrolling road in 50cc, 100cc, or 150cc and avoid oil slicks. A slick can make the kart skid or briefly disable the controls. Going off the road ends the run and brings out the ambulance.
 
-Choose Classic for the 1998-style black-on-white, 8-row by 16-column race. Steer one character cell at a time between the colon walls, and watch for the `[+b` ambulance after a crash. The Classic road has no oil slicks.
+Choose Classic for the 1998-style black-on-white, 8-row by 16-column race. A vertical ASCII traffic light starts the race, and numbered dashed lines mark each stage as they scroll past the colon walls. Steer one character cell at a time and watch for the asterisk crash and the `[+b` ambulance. The Classic road has no oil slicks.
 
 See the [GoKart83 repository](https://github.com/TheTitanX/GoKart83) for the original TI-83 edition.
 

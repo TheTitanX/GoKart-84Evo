@@ -45,6 +45,8 @@ CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 10, 20
 CLASSIC_KART_ROW = 5  # Sixth line, as in the original 150cc mode.
 CLASSIC_INTERVAL = 0.28
 CLASSIC_PAPER, CLASSIC_INK = (255, 255, 255), (0, 0, 0)
+# Internal cell marker for the hand-drawn TI-83 transpose glyph.
+CLASSIC_KART = "\x01"
 
 GRASS = (33, 104, 70)
 ROAD = (48, 52, 62)
@@ -346,11 +348,11 @@ def stage_for(score):
 
 
 def score_pun(name, score):
-    if name == CLASSIC_NAME:
-        if score > 5000:
-            return ("IN CLASS, HUH?", "NICE PRIORITIES!")
-        return ("WELCOME TO 1998!",)
+    if name == CLASSIC_NAME and score > 5000:
+        return ("IN CLASS, HUH?", "NICE PRIORITIES!")
     if score < 500:
+        if name == CLASSIC_NAME:
+            return ("WELCOME TO 1998!",)
         return ("GOT INSURANCE?" if name == "150cc" else "CRASH AND BURN!",)
     if name == "50cc":
         return ("TRY 100CC NEXT!",)
@@ -576,45 +578,75 @@ def draw_classic(lines, previous=None):
         color(CLASSIC_INK)
         for row in changed:
             line = rows[row]
-            if line:
-                draw_text(left, top + row * CLASSIC_CELL_HEIGHT, line)
+            y = top + row * CLASSIC_CELL_HEIGHT
+            kart_column = line.find(CLASSIC_KART)
+            if kart_column == -1:
+                if line:
+                    draw_text(left, y, line)
+                continue
+            x = left + kart_column * CLASSIC_CELL_WIDTH
+            # Draw a small, raised T without relying on font or Unicode support.
+            draw_text(left, y, line[:kart_column])
+            draw_text(x + CLASSIC_CELL_WIDTH, y, line[kart_column + 1:])
+            fill_rect(x + 2, y + 3, 6, 2)
+            fill_rect(x + 4, y + 5, 2, 5)
     return rows
 
 
-def classic_board(road, x, score, previous=None, sprite="T"):
-    lines = ["PTS " + str(score) + " STG " + str(stage_for(score))]
-    for edge in road:
-        lines.append(" " * edge + ":    :")
-    kart_line = lines[CLASSIC_KART_ROW] + " " * CLASSIC_COLS
-    lines[CLASSIC_KART_ROW] = kart_line[:x] + sprite + kart_line[x + len(sprite):]
+def classic_board(road, previous=None, sprites=()):
+    lines = []
+    for edge, stage in road:
+        grass = "-" if stage else " "
+        left = grass * edge
+        right = grass * (CLASSIC_COLS - edge - 6)
+        if stage:
+            label = str(stage)
+            if len(label) <= edge:
+                left = label + left[len(label):]
+            else:
+                right = label[:len(right)] + right[len(label):]
+        lines.append(left + ":    :" + right)
+    for row, column, sprite in sprites:
+        if column < 0:
+            sprite = sprite[-column:]
+            column = 0
+        line = lines[row]
+        lines[row] = line[:column] + sprite + line[column + len(sprite):]
     return draw_classic(lines, previous)
 
 
-def classic_rescue(road, x, score, previous):
-    previous = classic_board(road, x - 1, score, previous, ".T.")
-    if not wait_frame(0.22):
+def classic_rescue(road, x, previous):
+    row = CLASSIC_KART_ROW
+    spark = ((row, x, "*"),)
+    previous = classic_board(road, previous, spark)
+    if not wait_frame(0.14):
         return
-    for left in range(x - 1):
-        previous = classic_board(road, left, score, previous, "[+b")
-        if not wait_frame(0.09):
+    burst = tuple((line, x - 1, "***") for line in range(row - 1, row + 2))
+    previous = classic_board(road, previous, burst)
+    if not wait_frame(0.32):
+        return
+    previous = classic_board(road, previous, spark)
+    if not wait_frame(0.14):
+        return
+    for left in range(-2, x - 1):
+        previous = classic_board(road, previous, ((row, left, "[+b"),))
+        if not wait_frame(0.13):
             return
     wait_frame(0.40)
 
 
 def classic_race():
-    road = [5] * (CLASSIC_ROWS - 1)
-    edge_index = CLASSIC_KART_ROW - 1  # The first screen row is the score.
+    road = [(5, 0)] * (CLASSIC_ROWS - 1) + [(5, 1)]
+    row = CLASSIC_KART_ROW
     x = 7
     score = 0
     previous = None
-    for lights in ("*", "**", "***"):
-        previous = draw_classic(("     READY", "", "      " + lights), previous)
+    for lit in range(4):
+        lamps = tuple(" !*! " if lamp < lit else " ! ! " for lamp in range(3))
+        previous = draw_classic((" +-+",) + lamps + (" +-+",), previous)
         if not wait_frame(0.35):
             return score
-    previous = draw_classic(("", "", "      GO!"), previous)
-    if not wait_frame(0.35):
-        return score
-    previous = classic_board(road, x, score, previous)
+    previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
     deadline = monotonic() + CLASSIC_INTERVAL
     while True:
         key = get_key(0)
@@ -624,29 +656,34 @@ def classic_race():
             draw_classic(("     PAUSED", "", "ENTER resumes", "CLEAR ends race"))
             if wait_for((ENTER, CLEAR)) == CLEAR:
                 return score
-            previous = classic_board(road, x, score)
+            previous = classic_board(road, sprites=((row, x, CLASSIC_KART),))
             deadline = monotonic() + CLASSIC_INTERVAL
             continue
 
         steer = key in (LEFT, RIGHT)
         if steer:
             x += 1 if key == RIGHT else -1
-            if not road[edge_index] < x < road[edge_index] + 5:
-                classic_rescue(road, x, score, previous)
-                return score
+        edge = road[row][0]
+        if not edge < x < edge + 5:
+            classic_rescue(road, x, previous)
+            return score
 
         now = monotonic()
         scroll = now >= deadline
         if scroll:
-            road.append(max(1, min(9, road[-1] + randint(-1, 1))))
+            next_edge = max(1, min(9, road[-1][0] + randint(-1, 1)))
+            road.append((next_edge, 0))
             road.pop(0)
-            if not road[edge_index] < x < road[edge_index] + 5:
-                classic_rescue(road, x, score, previous)
+            edge = road[row][0]
+            if not edge < x < edge + 5:
+                classic_rescue(road, x, previous)
                 return score
             score += 10
+            if score % 1000 == 0:
+                road[-1] = (next_edge, stage_for(score))
             deadline = now + CLASSIC_INTERVAL
         if steer or scroll:
-            previous = classic_board(road, x, score, previous)
+            previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
 
 
 def main():
