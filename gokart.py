@@ -22,6 +22,43 @@ else:
     fill_rect = _native_fill_rect
     draw_text = _native_draw_text
 
+VERSION = "0.1.0-alpha"
+SPLASH_PALETTE = {
+    ".": (13, 20, 36), "g": (34, 48, 68), "m": (57, 76, 97),
+    "t": (12, 15, 25), "w": (75, 97, 119), "d": (15, 78, 130),
+    "b": (17, 133, 192), "c": (45, 194, 238), "h": (164, 236, 251),
+    "a": (222, 121, 42), "y": (252, 205, 71), "s": (249, 248, 227),
+    "r": (237, 80, 73),
+}
+# Original pixel art. Each character selects one color from the palette.
+SPLASH_KART = (
+    "..........................................................",
+    ".............................tttttt....................ccc",
+    "............................tyssssst...............ccc....",
+    "...........................tyssssssstt........cccc........",
+    "..........................ttyssssydhhht...cccc............",
+    "..........................tyyyyyyhhhhht..................m",
+    ".............mm...........tyyyyddddddddt.............mmmmm",
+    "........mmmmm............attayaddddddaatccccccb.mmmmmmgggg",
+    ".mmmmmm..........tttttt..aatttaaaaaaasthhhhhhcccmggggggggg",
+    ".m..............ttttttdtayyyyyytttttsssshhhhhhhcccgggggggg",
+    "............aa.ttbccccccayyyyyyyyyyyssshhhhhhhhhhcscgggggg",
+    ".......aaaaa...tdbbbcccccyyyyyyyyyyyyccccccchcccssssbggggg",
+    ".aaaaaa......yy.rrrrbbcccctaayaaaatytccccccccsssssbmmmgggg",
+    ".a........yyy...drrrrrrbbbbttttattcdbbbbbbbbbbbsbmmmmggggg",
+    ".....yyyy........rrrrrbbbbdddddtddddbbbbbbbbbbmmmmmmmggggm",
+    ".....y.......mmmmddddddddddddddddddddbbbbdddddmmmmmggmmmmm",
+    ".........mmmmmgggdddddddddddddddddddddddddddddmmmmmmmmgggg",
+    "....mmmmmmgggggggtwwwwwwwttdddddddddddddddddddtttmmggggggg",
+    "mmmmmggggggggggggtwwwwwwwtttttdddddddddddddwwwtttggggggggg",
+    "mgggggggggggggsgttwwwwwwwtttttttttggtttttwttttttgggggggggg",
+    "gggggggggagggyggttwwwwwtttttttgggggggtttttttttgggggggggggg",
+    "gggggggggggaggggggtttwttttttggggggggggtttttttggggggggggggg",
+    "ggggggggggggmmmmmttttttttttggggggggggggggggggggggggggggggg",
+    "gggggggmmmmmmttttttttggggtgggggggggggggggggggggggggggggggg",
+    "ggmmmmmmgggggggggggggggggggggggggggggggggggggggggggggggggg",
+)
+
 WIDTH = 320
 HEIGHT = 210
 HUD = 30
@@ -58,6 +95,7 @@ CLASSIC_FONT = {
     "!": (4, 4, 4, 4, 4, 0, 4),
     "(": (2, 4, 8, 8, 8, 4, 2),
     ")": (8, 4, 2, 2, 2, 4, 8),
+    ".": (0, 0, 0, 0, 0, 0, 4),
     "*": (0, 21, 14, 31, 14, 21, 0),
     "+": (0, 4, 4, 31, 4, 4, 0),
     ",": (0, 0, 0, 0, 0, 4, 8),
@@ -643,6 +681,51 @@ def classic_glyph_rects(character):
     return CLASSIC_GLYPH_RECTS[character]
 
 
+def splash_text(y, message, pixel):
+    if IS_EVO and pixel < 5:
+        centered(y, message)
+        return
+    advance = 6 * pixel
+    x = (WIDTH - advance * len(message) + pixel) // 2
+    for character in message:
+        if character != " ":
+            for dx, dy, width, height in classic_glyph_rects(character):
+                fill_rect(x + dx // CLASSIC_PIXEL * pixel, y + dy // CLASSIC_PIXEL * pixel,
+                          width // CLASSIC_PIXEL * pixel, height // CLASSIC_PIXEL * pixel)
+        x += advance
+
+
+def title_screen():
+    color(SPLASH_PALETTE["."])
+    fill_rect(0, 0, WIDTH, HEIGHT)
+    pixel = 4
+    left = (WIDTH - len(SPLASH_KART[0]) * pixel) // 2
+    spans = {ink: [] for ink in SPLASH_PALETTE if ink != "."}
+    for row, pixels in enumerate(SPLASH_KART):
+        start = 0
+        while start < len(pixels):
+            ink = pixels[start]
+            end = start + 1
+            while end < len(pixels) and pixels[end] == ink:
+                end += 1
+            if ink != ".":
+                spans[ink].append((left + start * pixel, 53 + row * pixel, (end - start) * pixel))
+            start = end
+    for ink in spans:
+        color(SPLASH_PALETTE[ink])
+        for x, y, width in spans[ink]:
+            fill_rect(x, y, width, pixel)
+
+    color(SPLASH_PALETTE["y"])
+    splash_text(10, "GOKART", 5)
+    color(SPLASH_PALETTE["h"])
+    splash_text(155, "ENTER TO START", 2)
+    color(SPLASH_PALETTE["s"])
+    splash_text(175, "V" + VERSION.upper(), 1)
+    splash_text(190, "COPYRIGHT(C)2026 TITAN", 1)
+    return wait_for((ENTER, CLEAR))
+
+
 def draw_classic(lines, previous=None):
     blank = " " * CLASSIC_COLS
     rows = tuple((line + blank)[:CLASSIC_COLS] for line in lines)
@@ -834,6 +917,8 @@ def main():
     global current_color
     set_window()
     current_color = None
+    if title_screen() == CLEAR:
+        return
     ignore_repeat = 0
     while True:
         choice = choose_class(ignore_repeat)
