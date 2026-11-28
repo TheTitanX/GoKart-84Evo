@@ -676,7 +676,7 @@ def draw_classic(lines, previous=None):
 
 def classic_board(road, previous=None, sprites=()):
     lines = []
-    for edge, stage in road:
+    for edge, stage, light in road:
         grass = "-" if stage else " "
         left = grass * edge
         right = grass * (CLASSIC_COLS - edge - 6)
@@ -686,7 +686,8 @@ def classic_board(road, previous=None, sprites=()):
                 left = label + left[len(label):]
             else:
                 right = label[:len(right)] + right[len(label):]
-        lines.append(left + ":    :" + right)
+        line = left + ":    :" + right
+        lines.append(light + line[len(light):])
     for row, column, sprite in sprites:
         if column < 0:
             sprite = sprite[-column:]
@@ -720,16 +721,20 @@ def classic_rescue(road, x, previous):
 
 
 def classic_race():
-    road = [(5, 0)] * (CLASSIC_ROWS - 1) + [(5, 1)]
     row = CLASSIC_KART_ROW
     x = 7
     score = 0
     previous = None
     for lit in range(4):
         lamps = tuple(" !*! " if lamp < lit else " ! ! " for lamp in range(3))
-        previous = draw_classic((" +-+",) + lamps + (" +-+",), previous)
+        light = (" +-+",) + lamps + (" +-+",)
+        previous = draw_classic(light, previous)
         if not wait_frame(0.35):
             return score
+    # The countdown occupies the first five rows and scrolls with them.
+    road = [(5, 0, fragment) for fragment in light]
+    road += [(5, 0, "")] * (CLASSIC_ROWS - len(road) - 1)
+    road.append((5, 1, ""))
     previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
     deadline = monotonic() + CLASSIC_INTERVAL
     while True:
@@ -756,7 +761,7 @@ def classic_race():
         scroll = now >= deadline
         if scroll:
             next_edge = max(1, min(9, road[-1][0] + randint(-1, 1)))
-            road.append((next_edge, 0))
+            road.append((next_edge, 0, ""))
             road.pop(0)
             edge = road[row][0]
             if not edge < x < edge + 5:
@@ -764,7 +769,7 @@ def classic_race():
                 return score
             score += 10
             if score % 1000 == 0:
-                road[-1] = (next_edge, stage_for(score))
+                road[-1] = (next_edge, stage_for(score), "")
             deadline = now + CLASSIC_INTERVAL
         if steer or scroll:
             previous = classic_board(road, previous, ((row, x, CLASSIC_KART),))
