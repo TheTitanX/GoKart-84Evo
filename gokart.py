@@ -76,7 +76,7 @@ OIL = (11, 10, 21)
 LEFT, RIGHT, PAUSE, ENTER, CLEAR = 24, 26, 21, 105, 45
 MENU_KEY_QUIET = 0.65
 CLASSIC_KEY = 82
-CLASSIC_NAME = "Classic"
+CLASSIC_NAME = "Retro"
 CLASSIC_COLS, CLASSIC_ROWS = 16, 8
 CLASSIC_PIXEL = 2
 CLASSIC_CELL_WIDTH, CLASSIC_CELL_HEIGHT = 6 * CLASSIC_PIXEL, 8 * CLASSIC_PIXEL
@@ -197,7 +197,7 @@ def wait_for(keys, ignore_repeat=0):
 
 
 def choose_class(ignore_repeat=0):
-    screen("GOKART", ("1  50cc     2  100cc", "3  150cc    4  Classic",
+    screen("GOKART", ("1  50cc     2  100cc", "3  150cc    4  " + CLASSIC_NAME,
                       "Arrows steer   2nd pauses", "CLEAR exits"))
     return wait_for((92, 93, 94, CLASSIC_KEY, CLEAR), ignore_repeat)
 
